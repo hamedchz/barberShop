@@ -13,8 +13,10 @@ use App\Models\Wallet;
 use App\Models\WalletDeposit;
 use App\Enums\Casts\BookingStatus;
 use App\Enums\Casts\DisputedStatus;
+use App\Enums\Casts\PageContactSubmissionStatus;
 use App\Enums\Casts\ReviewStatus;
 use App\Enums\Casts\SettlementStatus;
+use App\Models\PageContactSubmission;
 use App\Models\WalletTransaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -264,17 +266,47 @@ class DashboardController extends Controller
     private function buildAttention(): array
     {
         return [
+            // اختلاف‌های مالی و رزرو که نیاز به رسیدگی دارند
             'disputes' => Dispute::whereIn('status', [
                 DisputedStatus::pending->value,
                 DisputedStatus::investigating->value,
                 DisputedStatus::awaitingResponse->value,
             ])->count(),
+
+            // نظرات در انتظار تأیید
             'pending_reviews' => Review::where('status', ReviewStatus::pending->value)
                 ->whereNull('deleted_at')
                 ->count(),
-            'pending_settlements' => Settlement::where('status', SettlementStatus::pending->value)->count(),
+
+            // تسویه‌های در انتظار
+            'pending_settlements' => Settlement::where(
+                'status',
+                SettlementStatus::pending->value
+            )->count(),
+
+            // پرداخت‌های ناموفق امروز
             'failed_payments' => Payment::where('status', 'failed')
                 ->whereDate('created_at', today())
+                ->count(),
+
+            // پیام‌های تماس با ما که نیاز به رسیدگی دارند
+            'messages' => PageContactSubmission::query()
+                ->whereNull('archived_at')
+                ->where(function ($query) {
+                    // پیام‌های جدید، بلافاصله نیازمند رسیدگی هستند
+                    $query->where(
+                        'status',
+                        PageContactSubmissionStatus::NEW->value
+                    )
+
+                        // پیام‌های خوانده‌شده که بیش از ۲۴ ساعت بدون پاسخ مانده‌اند
+                        ->orWhere(function ($q) {
+                            $q->where(
+                                'status',
+                                PageContactSubmissionStatus::READ->value
+                            )->where('created_at', '<=', now()->subHours(24));
+                        });
+                })
                 ->count(),
         ];
     }

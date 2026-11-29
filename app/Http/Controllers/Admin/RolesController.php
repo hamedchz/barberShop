@@ -7,6 +7,7 @@ use App\Enums\Casts\Permissions;
 use App\Http\Controllers\Controller;
 use App\Supports\StickyAlert;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -93,66 +94,135 @@ class RolesController extends Controller
     }
     public function create()
     {
-        $permissions = Permission::all()->map(function ($permission) {
-            return [
-                'id' => $permission->id,
-                'name' => $permission->name,
-                'label' => __($permission->name),
-            ];
-        });
+        $permissions = Permission::query()
+            ->where('guard_name', 'web')
+            ->orderBy('name')
+            ->get()
+            ->map(function ($permission) {
+                return [
+                    'value' => (string) $permission->id,
+                    'label' => $permission->description
+                        ?: __($permission->name),
+                    'name' => $permission->name,
+                ];
+            })
+            ->values();
 
-        $context = [
+        return Inertia::render('Admin/Roles/Create', [
             'title' => __('roles.create'),
             'permissions' => $permissions,
             'scope' => ['roles', 'role-create'],
-        ];
-        return Inertia::render('Admin/Roles/Create', $context);
+        ]);
     }
 
     public function store(Request $request)
     {
+
         $validated = $request->validate($this->validationRules());
-        $role = Role::create(['name' => $validated['role']]);
-        $permissions = Permission::whereIn('id', $validated['permissions'])
-            ->pluck('name')
-            ->toArray();
-        $store = $role->syncPermissions($permissions);
-        if ($store) {
-            (new \App\Models\Log())->storeLog($role->id, LogsStatus::store->value . ' نقش ', LogsStatus::store->value);
+        try {
+            DB::transaction(function () use ($validated) {
+
+                $permissionIds = $validated['permissions'] ?? [];
+
+                // دریافت و بررسی دسترسی‌ها
+                $permissions = Permission::query()
+                    ->where('guard_name', 'web')
+                    ->whereIn('id', $permissionIds)
+                    ->get();
+
+                if ($permissions->count() !== count(array_unique($permissionIds))) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'permissions' => 'یک یا چند دسترسی انتخاب‌شده معتبر نیست.',
+                    ]);
+                }
+
+                // ایجاد نقش
+                $role = Role::create([
+                    'name' => $validated['role'],
+                    'guard_name' => 'web',
+                ]);
+
+                // تخصیص دسترسی‌ها
+                $role->syncPermissions($permissions);
+
+                // ثبت لاگ
+                (new \App\Models\Log())->storeLog(
+                    $role->id,
+                    LogsStatus::store->value . ' نقش ',
+                    LogsStatus::store->value
+                );
+            });
+
             StickyAlert::toast(
                 'نقش با موفقیت ایجاد شد.',
                 'success'
             );
-        } else {
+
+            return to_route('admin.role.list');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+
+            report($e);
+
             StickyAlert::alert(
-                'مشکلی وجود دارد.',
+                'در ایجاد نقش مشکلی به وجود آمد.',
                 'error'
             );
+
+            return back()->withInput();
         }
-        return to_route('admin.role.list');
     }
 
     public function edit(Role $role)
     {
         $role->load('permissions');
 
-        $permissions = $role->permissions->map(function ($permission) {
-            return [
-                'value' => (string) $permission->id,
-                'label' => $permission->description
-                    ?: __($permission->name),
-                'name' => $permission->name,
-            ];
-        })->values();
+        // دسترسی‌های اختصاص داده شده به نقش
+        $assignedPermissions = $role->permissions
+            ->map(function ($permission) {
+                return [
+                    'value' => (string) $permission->id,
+                    'label' => $permission->description
+                        ?: __($permission->name),
+                    'name' => $permission->name,
+                ];
+            })
+            ->values();
+
+        // شناسه دسترسی‌های فعلی نقش
+        $assignedPermissionIds = $role->permissions
+            ->pluck('id')
+            ->toArray();
+
+        // دسترسی‌هایی که هنوز به این نقش اختصاص داده نشده‌اند
+        $availablePermissions = Permission::query()
+            ->where('guard_name', $role->guard_name)
+            ->whereNotIn('id', $assignedPermissionIds)
+            ->orderBy('name')
+            ->get()
+            ->map(function ($permission) {
+                return [
+                    'value' => (string) $permission->id,
+                    'label' => $permission->description
+                        ?: __($permission->name),
+                    'name' => $permission->name,
+                ];
+            })
+            ->values();
 
         return Inertia::render('Admin/Roles/Edit', [
             'title' => 'ویرایش نقش',
+
             'role' => [
                 'id' => $role->id,
                 'name' => $role->name,
                 'guard_name' => $role->guard_name,
             ],
-            'permissions' => $permissions,
+
+            'assignedPermissions' => $assignedPermissions,
+            'availablePermissions' => $availablePermissions,
+
             'scope' => ['roles', 'role-edit'],
         ]);
     }
@@ -169,34 +239,96 @@ class RolesController extends Controller
     }
     public function update(Request $request, Role $role)
     {
-
         $validated = $request->validate([
-            'name' => 'required|unique:roles,name,' . $role->id,
-            'permissions' => 'required|array',
-            Rule::in($this->getPermissions()->pluck('id')->toArray()),
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('roles', 'name')
+                    ->ignore($role->id)
+                    ->where('guard_name', $role->guard_name),
+            ],
+
+            'permissions' => [
+                'present',
+                'array',
+            ],
+
+            'permissions.*' => [
+                'required',
+                'integer',
+                'distinct',
+                Rule::in(
+                    $this->getPermissions()
+                        ->where('guard_name', $role->guard_name)
+                        ->pluck('id')
+                        ->toArray()
+                ),
+            ],
+        ], [
+            'name.required' => 'نام نقش الزامی است.',
+            'name.unique' => 'این نام نقش قبلاً ثبت شده است.',
+            'permissions.present' => 'اطلاعات دسترسی‌ها ارسال نشده است.',
+            'permissions.array' => 'ساختار دسترسی‌ها معتبر نیست.',
+            'permissions.*.required' => 'شناسه دسترسی معتبر نیست.',
+            'permissions.*.integer' => 'شناسه دسترسی باید عددی باشد.',
+            'permissions.*.distinct' => 'یک دسترسی را نمی‌توانید چند بار انتخاب کنید.',
+            'permissions.*.in' => 'یکی از دسترسی‌های انتخاب‌شده معتبر نیست.',
         ]);
 
-        $role->update(['name' => $validated['name']]);
-        $permissions = Permission::whereIn('id', $validated['permissions'])
-            ->pluck('name')
-            ->toArray();
-        $store = $role->syncPermissions($permissions);
-        if ($store) {
-            (new \App\Models\Log())->storeLog($role->id, LogsStatus::edit->value . ' نقش ', LogsStatus::edit->value);
+        try {
+            DB::transaction(function () use ($validated, $role) {
+
+                $permissionIds = $validated['permissions'];
+
+                // دریافت دسترسی‌های معتبر مربوط به Guard نقش
+                $permissions = Permission::query()
+                    ->where('guard_name', $role->guard_name)
+                    ->whereIn('id', $permissionIds)
+                    ->get();
+
+                if ($permissions->count() !== count($permissionIds)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'permissions' => 'یک یا چند دسترسی انتخاب‌شده معتبر نیست.',
+                    ]);
+                }
+
+                // ویرایش نام نقش
+                $role->update([
+                    'name' => $validated['name'],
+                ]);
+
+                // همگام‌سازی دسترسی‌ها
+                $role->syncPermissions($permissions);
+
+                // ثبت لاگ
+                (new \App\Models\Log())->storeLog(
+                    $role->id,
+                    LogsStatus::edit->value . ' نقش ',
+                    LogsStatus::edit->value
+                );
+            });
+
             StickyAlert::toast(
                 'نقش با موفقیت ویرایش شد.',
                 'success'
             );
-        } else {
+
+            return to_route('admin.role.list');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+
+            report($e);
+
             StickyAlert::alert(
-                'مشکلی وجود دارد.',
+                'در ویرایش نقش مشکلی به وجود آمد.',
                 'error'
             );
+
+            return back()->withInput();
         }
-
-        return to_route('admin.role.list');
     }
-
     public function destroy(Role $role)
     {
         $delete = $role->delete();

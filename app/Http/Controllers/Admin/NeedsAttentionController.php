@@ -8,8 +8,10 @@ use App\Models\Dispute;
 use App\Models\Review;
 use App\Models\Settlement;
 use App\Enums\Casts\DisputedStatus;
+use App\Enums\Casts\PageContactSubmissionStatus;
 use App\Enums\Casts\ReviewStatus;
 use App\Enums\Casts\SettlementStatus;
+use App\Models\PageContactSubmission;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -120,6 +122,61 @@ class NeedsAttentionController extends Controller
                 'action_url' => "/admin/reviews/{$r->id}/show",
             ]);
 
+        // ============ پیام‌های تماس با ما ============
+        $messages = PageContactSubmission::query()
+            ->with(['page:id,title,slug'])
+            ->whereNull('archived_at')
+            ->where(function ($query) {
+                $query
+                    // پیام‌های جدید
+                    ->where('status', PageContactSubmissionStatus::NEW)
+
+                    // پیام‌های خوانده‌شده بدون پاسخ، قدیمی‌تر از ۲۴ ساعت
+                    ->orWhere(function ($q) {
+                        $q->where(
+                            'status',
+                            PageContactSubmissionStatus::READ
+                        )->where('created_at', '<=', now()->subHours(24));
+                    });
+            })
+            ->latest()
+            ->limit(50)
+            ->get()
+            ->map(fn($m) => [
+                'id' => $m->id,
+                'type' => 'message',
+                'status' => $m->status?->value,
+                'priority' => $m->status === PageContactSubmissionStatus::NEW
+                    ? 'high'
+                    : 'medium',
+
+                'title' => $m->subject ?: 'پیام تماس با ما',
+
+                'subtitle' => $m->message
+                    ? mb_substr($m->message, 0, 100) .
+                    (mb_strlen($m->message) > 100 ? '...' : '')
+                    : 'بدون متن',
+
+                'user' => [
+                    'name' => $m->name,
+                    'phone' => $m->phone,
+                ],
+
+                'email' => $m->email,
+
+                'page' => $m->page ? [
+                    'title' => $m->page->title,
+                    'slug' => $m->page->slug,
+                ] : null,
+
+                'created_at' => $m->created_at?->toIso8601String(),
+
+                'action_url' => route(
+                    'admin.page-contact-submissions.show',
+                    $m->id
+                ),
+            ]);
+
         // ============ گزارش‌های باز ============
         $reports = collect(); // اگه جدول Report داری، اینجا پر کن
         // $reports = Report::where('status', 'open')...
@@ -142,6 +199,9 @@ class NeedsAttentionController extends Controller
         if ($tab === 'all' || $tab === 'reports') {
             $items = $items->merge($reports);
         }
+        if ($tab === 'all' || $tab === 'messages') {
+            $items = $items->merge($messages);
+        }
 
         // مرتب‌سازی تمام موارد بر اساس تاریخ
         $items = $items
@@ -149,14 +209,38 @@ class NeedsAttentionController extends Controller
             ->values();
 
         // ============ آمار کل موارد فیلترشده ============
+        // ============ آمار کل موارد ============
         $stats = [
-            'total'         => $items->count(),
-            'disputes'      => $disputes->count(),
-            'settlements'   => $settlements->count(),
-            'reviews'       => $reviews->count(),
-            'reports'       => $reports->count(),
-            'high_priority' => $items->where('priority', 'high')->count(),
-            'total_amount'  => $items->sum('amount'),
+            // تعداد همه موارد، مستقل از تب انتخاب‌شده
+            'total' => $disputes->count()
+                + $settlements->count()
+                + $reviews->count()
+                + $reports->count()
+                + $messages->count(),
+
+            'disputes' => $disputes->count(),
+
+            'settlements' => $settlements->count(),
+
+            'reviews' => $reviews->count(),
+
+            'reports' => $reports->count(),
+
+            'messages' => $messages->count(),
+
+            'high_priority' => $disputes
+                ->where('priority', 'high')
+                ->count()
+                + $settlements->where('priority', 'high')->count()
+                + $reviews->where('priority', 'high')->count()
+                + $reports->where('priority', 'high')->count()
+                + $messages->where('priority', 'high')->count(),
+
+            'total_amount' => $disputes->sum('amount')
+                + $settlements->sum('amount')
+                + $reviews->sum('amount')
+                + $reports->sum('amount')
+                + $messages->sum('amount'),
         ];
 
         // ============ صفحه‌بندی ============

@@ -48,6 +48,13 @@ enum Permissions: string
   case pagesMessagesView =      'pages-messages-view';
   case pagesMessagesUpdate =      'pages-messages-update';
   case pagesMessagesDelete =      'pages-messages-delete';
+
+
+
+
+
+
+
   public function description(): string
   {
     return match ($this) {

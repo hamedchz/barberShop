@@ -42,6 +42,11 @@ import {
     PhoneCall,
     Handshake,
     ShieldCheck,
+    MessageSquare,
+    MessageSquareText,
+    MessageSquareShare,
+    Mailbox,
+    MessageSquareX,
 } from "lucide-react";
 
 export const menuConfig = [
@@ -233,6 +238,30 @@ export const menuConfig = [
         permissions: ["manage-needs-attention"],
         panel: "admin",
     },
+    // ============ پیامها============
+    {
+        id: "messages",
+        label: "مدیریت پیام‌ها",
+        icon: MessageSquareText,
+        childrenPermissions: [
+            "pages-messages-list",
+            "pages-messages-view",
+            "pages-messages-update",
+            "pages-messages-delete",
+        ],
+        panel: "admin",
+        children: [
+            {
+                id: "contact us messages",
+                label: "پیام‌های تماس با ما",
+                icon: Mailbox,
+                href: "/admin/page-contact-submissions",
+                scopes: ["messages-list"],
+                permissions: ["pages-messages-list"],
+                panel: "admin",
+            },
+        ],
+    },
     {
         id: "services",
         label: "سرویس ها",
@@ -242,6 +271,7 @@ export const menuConfig = [
         permissions: ["manage-services"],
         panel: "admin",
     },
+
     // ============ رزروها============
     {
         id: "bookings",

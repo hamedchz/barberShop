@@ -1,36 +1,44 @@
-import React, { useState } from "react";
-import { Head, Link, useForm, usePage } from "@inertiajs/react";
+import React, { useMemo } from "react";
+import { Head, Link, useForm } from "@inertiajs/react";
 import Layout from "../Layouts/Layout";
 import Select2 from "../Components/Select2";
 import { ArrowRight, Save, Shield, AlertCircle } from "lucide-react";
 
-export default function Create({ auth, permissions, scope }) {
-    // استفاده از useForm اینرشا برای مدیریت فرم
+export default function Create({ auth, permissions = [], scope }) {
     const { data, setData, post, processing, errors } = useForm({
         role: "",
         permissions: [],
     });
-    // تبدیل permissions به فرمت مورد نیاز react-select
-    const permissionOptions = permissions.map((perm) => ({
-        value: String(perm.id),
-        label: perm.label,
-        name: perm.name,
-    }));
 
-    // پیدا کردن گزینه‌های انتخاب شده
-    const selectedPermissionIds = (data.permissions ?? []).map(String);
+    // تبدیل دسترسی‌ها به ساختار مورد نیاز Select2
+    const permissionOptions = useMemo(() => {
+        return permissions.map((permission) => ({
+            value: String(permission.value ?? permission.id),
+            label:
+                permission.label ?? permission.description ?? permission.name,
+            name: permission.name,
+        }));
+    }, [permissions]);
 
-    const selectedPermissions = (data.permissions ?? []).map(String);
+    // شناسه دسترسی‌های انتخاب‌شده
+    const selectedPermissions = useMemo(() => {
+        return (data.permissions ?? []).map(String);
+    }, [data.permissions]);
 
-    // هندل کردن تغییر Select2
+    // مدیریت انتخاب دسترسی‌ها
     const handlePermissionsChange = (values) => {
-        setData("permissions", (values ?? []).map(String));
+        const selectedIds = (values ?? []).map((item) =>
+            String(typeof item === "object" ? (item.value ?? item.id) : item),
+        );
+
+        setData("permissions", [...new Set(selectedIds)]);
     };
 
     // ارسال فرم
     const handleSubmit = (e) => {
         e.preventDefault();
-        post("/admin/roles/store");
+
+        post(route("admin.role.store"));
     };
 
     return (
@@ -38,23 +46,26 @@ export default function Create({ auth, permissions, scope }) {
             <Head title="ایجاد نقش جدید" />
 
             <div className="center-column">
-                {/* هدر صفحه */}
-                <div className="page-header-with-back">
+                <div className="roles-page-header">
+                    <div>
+                        <h1 className="page-title">ایجاد نقش جدید</h1>
+                    </div>
+
                     <Link href="/admin/roles" className="back-btn">
                         <ArrowRight size={20} />
                         <span>بازگشت به لیست نقش‌ها</span>
                     </Link>
-                    <h1 className="page-title">ایجاد نقش جدید</h1>
                 </div>
 
-                {/* کارت فرم */}
                 <div className="form-card">
                     <div className="form-card-header">
                         <div className="form-icon-box">
                             <Shield size={24} />
                         </div>
+
                         <div>
                             <h2 className="form-card-title">اطلاعات نقش</h2>
+
                             <p className="form-card-subtitle">
                                 نام نقش و دسترسی‌های مورد نظر را انتخاب کنید.
                             </p>
@@ -62,31 +73,34 @@ export default function Create({ auth, permissions, scope }) {
                     </div>
 
                     <form onSubmit={handleSubmit} className="form-body">
-                        {/* فیلد نام نقش */}
+                        {/* نام نقش */}
                         <div className="form-group">
                             <label htmlFor="name" className="form-label">
-                                نام نقش <span className="required">*</span>
+                                نام نقش
+                                <span className="required">*</span>
                             </label>
                             <input
-                                id="name"
+                                id="role"
+                                name="role"
                                 type="text"
-                                className={`form-input ${errors.name ? "error" : ""}`}
-                                value={data.name}
+                                className={`form-input ${errors.role ? "error" : ""}`}
+                                value={data.role}
                                 onChange={(e) =>
                                     setData("role", e.target.value)
                                 }
-                                placeholder="مثلاً: مدیر سیستم، معلم، دانش‌آموز"
+                                placeholder="مثلاً: مدیر سیستم"
                                 autoFocus
                             />
-                            {errors.role && (
+
+                            {errors.name && (
                                 <div className="form-error">
                                     <AlertCircle size={14} />
-                                    <span>{errors.role}</span>
+                                    <span>{errors.name}</span>
                                 </div>
                             )}
                         </div>
 
-                        {/* فیلد دسترسی‌ها (Select2) */}
+                        {/* دسترسی‌ها */}
                         <div className="form-group">
                             <label htmlFor="permissions" className="form-label">
                                 دسترسی‌ها
@@ -94,6 +108,7 @@ export default function Create({ auth, permissions, scope }) {
                                     (می‌توانید چند مورد را انتخاب کنید)
                                 </span>
                             </label>
+
                             <Select2
                                 isAsync={true}
                                 asyncUrl={route("admin.permissions.search")}
@@ -110,22 +125,25 @@ export default function Create({ auth, permissions, scope }) {
                                 closeMenuOnSelect={false}
                                 noOptionsMessage="دسترسی‌ای یافت نشد"
                             />
+
                             {errors.permissions && (
                                 <div className="form-error">
                                     <AlertCircle size={14} />
                                     <span>{errors.permissions}</span>
                                 </div>
                             )}
+
                             <p className="form-help-text">
                                 {data.permissions.length} دسترسی انتخاب شده است.
                             </p>
                         </div>
 
-                        {/* دکمه‌های عملیات */}
+                        {/* عملیات */}
                         <div className="form-actions">
                             <Link href="/admin/roles" className="btn-outline">
                                 انصراف
                             </Link>
+
                             <button
                                 type="submit"
                                 className="btn-primary"

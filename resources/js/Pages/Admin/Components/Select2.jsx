@@ -62,6 +62,8 @@ export default function Select2({
     // گزینه‌های فیلترشده توسط سرور
     // فقط در کامپوننت‌هایی که این prop را فعال کنند استفاده می‌شود
     serverFilteredOptions = false,
+
+    useInitialOptionsAsFallback = false,
 }) {
     const {
         isOpen,
@@ -96,6 +98,7 @@ export default function Select2({
         closeMenuOnSelect,
         onChange,
         searchParam,
+        useInitialOptionsAsFallback,
     });
 
     // ============ گزینه‌های قابل نمایش ============

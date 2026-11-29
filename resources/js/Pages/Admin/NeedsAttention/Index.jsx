@@ -16,15 +16,12 @@ import {
     FileText,
     RefreshCw,
     ChevronLeft,
-    Info,
     CheckCircle,
-    Clock,
     AlertCircle,
-    ExternalLink,
     User,
     Scissors,
     DollarSign,
-    TrendingUp,
+    MessageSquareText,
 } from "lucide-react";
 
 import { toPersianNumber } from "../../../utils/persianNumbers";
@@ -57,6 +54,12 @@ const typeConfig = {
         color: "#991b1b",
         bg: "#fef2f2",
     },
+    message: {
+        label: "پیام تماس با ما",
+        icon: MessageSquareText,
+        color: "#0f766e",
+        bg: "#f0fdfa",
+    },
 };
 
 const priorityConfig = {
@@ -66,10 +69,10 @@ const priorityConfig = {
 };
 
 export default function NeedsAttentionIndex({
-    items,
-    stats,
-    filters,
-    pagination,
+    items = [],
+    stats = {},
+    filters = {},
+    pagination = {},
 }) {
     const activeTab = filters.tab || "all";
 
@@ -80,6 +83,7 @@ export default function NeedsAttentionIndex({
             {
                 preserveScroll: true,
                 preserveState: true,
+                replace: true,
             },
         );
     };
@@ -98,7 +102,10 @@ export default function NeedsAttentionIndex({
             >
                 <div
                     className="attention-item-icon"
-                    style={{ background: typeConf.bg, color: typeConf.color }}
+                    style={{
+                        background: typeConf.bg,
+                        color: typeConf.color,
+                    }}
                 >
                     <TypeIcon size={20} />
                 </div>
@@ -107,6 +114,7 @@ export default function NeedsAttentionIndex({
                     <div className="attention-item-header">
                         <div className="attention-item-title">
                             {item.title}
+
                             <span
                                 className="attention-item-priority"
                                 style={{
@@ -116,6 +124,7 @@ export default function NeedsAttentionIndex({
                             >
                                 {prioConf.label}
                             </span>
+
                             <span
                                 className="attention-item-type"
                                 style={{
@@ -126,6 +135,7 @@ export default function NeedsAttentionIndex({
                                 {typeConf.label}
                             </span>
                         </div>
+
                         <span className="attention-item-date">
                             {formatFullDateTime(item.created_at)}
                         </span>
@@ -140,17 +150,20 @@ export default function NeedsAttentionIndex({
                                 {item.user.name}
                             </span>
                         )}
+
                         {item.barber && (
                             <span className="attention-item-meta-item">
                                 <Scissors size={11} />
                                 {item.barber.name}
                             </span>
                         )}
+
                         {item.service && (
                             <span className="attention-item-meta-item">
                                 {item.service}
                             </span>
                         )}
+
                         {item.rating && (
                             <span className="attention-item-meta-item">
                                 <Star
@@ -161,6 +174,19 @@ export default function NeedsAttentionIndex({
                                 {toPersianNumber(item.rating)}/۵
                             </span>
                         )}
+
+                        {item.email && (
+                            <span className="attention-item-meta-item">
+                                {item.email}
+                            </span>
+                        )}
+
+                        {item.page && (
+                            <span className="attention-item-meta-item">
+                                صفحه: {item.page.title}
+                            </span>
+                        )}
+
                         {item.amount > 0 && (
                             <span className="attention-item-meta-item amount">
                                 {toPersianNumber(
@@ -196,17 +222,23 @@ export default function NeedsAttentionIndex({
                         >
                             <AlertCircle size={28} />
                         </div>
+
                         <div>
                             <h1>موارد نیازمند رسیدگی</h1>
-                            <p>اعتراضات، تسویه‌ها، نظرات و گزارش‌های باز</p>
+                            <p>
+                                اعتراضات، تسویه‌ها، نظرات و پیام‌های تماس با ما
+                            </p>
                         </div>
                     </div>
+
                     <div className="finance-header-actions">
                         <button
                             type="button"
                             className="btn-secondary"
                             onClick={() =>
-                                router.reload({ only: ["items", "stats"] })
+                                router.reload({
+                                    only: ["items", "stats", "pagination"],
+                                })
                             }
                         >
                             <RefreshCw size={14} />
@@ -222,8 +254,10 @@ export default function NeedsAttentionIndex({
                             <div className="stat-icon-box">
                                 <AlertTriangle size={22} />
                             </div>
+
                             <div className="stat-content">
                                 <span className="stat-label">اعتراضات باز</span>
+
                                 <span
                                     className="stat-value"
                                     style={{ color: "#991b1b" }}
@@ -233,14 +267,17 @@ export default function NeedsAttentionIndex({
                                 </span>
                             </div>
                         </div>
+
                         <div className="finance-stat-card blue">
                             <div className="stat-icon-box">
                                 <CreditCard size={22} />
                             </div>
+
                             <div className="stat-content">
                                 <span className="stat-label">
                                     تسویه‌های در انتظار
                                 </span>
+
                                 <span
                                     className="stat-value"
                                     style={{ color: "#1e40af" }}
@@ -250,14 +287,17 @@ export default function NeedsAttentionIndex({
                                 </span>
                             </div>
                         </div>
+
                         <div className="finance-stat-card yellow">
                             <div className="stat-icon-box">
                                 <Star size={22} />
                             </div>
+
                             <div className="stat-content">
                                 <span className="stat-label">
                                     نظرات در انتظار
                                 </span>
+
                                 <span
                                     className="stat-value"
                                     style={{ color: "#92400e" }}
@@ -267,12 +307,36 @@ export default function NeedsAttentionIndex({
                                 </span>
                             </div>
                         </div>
+
+                        {/* آمار پیام‌های تماس با ما */}
+                        <div className="finance-stat-card green">
+                            <div className="stat-icon-box">
+                                <MessageSquareText size={22} />
+                            </div>
+
+                            <div className="stat-content">
+                                <span className="stat-label">
+                                    پیام‌های نیازمند رسیدگی
+                                </span>
+
+                                <span
+                                    className="stat-value"
+                                    style={{ color: "#0f766e" }}
+                                >
+                                    {toPersianNumber(stats.messages ?? 0)}
+                                    <span className="stat-currency">مورد</span>
+                                </span>
+                            </div>
+                        </div>
+
                         <div className="finance-stat-card purple">
                             <div className="stat-icon-box">
                                 <DollarSign size={22} />
                             </div>
+
                             <div className="stat-content">
                                 <span className="stat-label">مجموع مبالغ</span>
+
                                 <span
                                     className="stat-value"
                                     style={{ color: "#5b21b6" }}
@@ -284,12 +348,15 @@ export default function NeedsAttentionIndex({
                                 </span>
                             </div>
                         </div>
+
                         <div className="finance-stat-card orange">
                             <div className="stat-icon-box">
                                 <AlertTriangle size={22} />
                             </div>
+
                             <div className="stat-content">
                                 <span className="stat-label">اولویت بالا</span>
+
                                 <span
                                     className="stat-value"
                                     style={{ color: "#9a3412" }}
@@ -316,6 +383,7 @@ export default function NeedsAttentionIndex({
                             </span>
                         )}
                     </button>
+
                     <button
                         type="button"
                         className={`filter-btn ${activeTab === "disputes" ? "active" : ""}`}
@@ -329,6 +397,7 @@ export default function NeedsAttentionIndex({
                             </span>
                         )}
                     </button>
+
                     <button
                         type="button"
                         className={`filter-btn ${activeTab === "settlements" ? "active" : ""}`}
@@ -342,6 +411,7 @@ export default function NeedsAttentionIndex({
                             </span>
                         )}
                     </button>
+
                     <button
                         type="button"
                         className={`filter-btn ${activeTab === "reviews" ? "active" : ""}`}
@@ -355,6 +425,22 @@ export default function NeedsAttentionIndex({
                             </span>
                         )}
                     </button>
+
+                    {/* تب پیام‌های تماس با ما */}
+                    <button
+                        type="button"
+                        className={`filter-btn ${activeTab === "messages" ? "active" : ""}`}
+                        onClick={() => setTab("messages")}
+                    >
+                        <MessageSquareText size={12} />
+                        پیام‌ها
+                        {stats.messages > 0 && (
+                            <span className="filter-count-badge">
+                                {toPersianNumber(stats.messages)}
+                            </span>
+                        )}
+                    </button>
+
                     {stats.reports > 0 && (
                         <button
                             type="button"
@@ -376,11 +462,14 @@ export default function NeedsAttentionIndex({
                         <div className="card-icon-box red">
                             <AlertCircle size={20} />
                         </div>
+
                         <h2>موارد نیازمند رسیدگی</h2>
+
                         <span className="permissions-count">
                             {toPersianNumber(items.length || 0)} مورد
                         </span>
                     </div>
+
                     {items.length === 0 ? (
                         <div className="empty-state-large">
                             <CheckCircle
@@ -395,7 +484,8 @@ export default function NeedsAttentionIndex({
                         </div>
                     )}
                 </div>
-                <Pagination links={pagination.links} only={pagination} />
+
+                <Pagination links={pagination.links || []} only={pagination} />
             </div>
         </Layout>
     );

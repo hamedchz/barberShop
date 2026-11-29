@@ -384,33 +384,22 @@ Route::prefix('pages')->name('pages.')->group(function () {
 |--------------------------------------------------------------------------
 */
 
-Route::prefix('pages/messages')->name('pages.messages.')->group(function () {
+Route::prefix('page-contact-submissions')
+  ->name('page-contact-submissions.')
+  ->group(function () {
+    Route::get('/', [PageContactSubmissionController::class, 'index'])
+      ->middleware('permission:pages-messages-list')
+      ->name('index');
 
-  Route::get('/', [
-    PageContactSubmissionController::class,
-    'index'
-  ])
-    ->name('index')
-    ->middleware('permission:pages-messages-list');
+    Route::get('/{submission}', [PageContactSubmissionController::class, 'show'])
+      ->middleware('permission:pages-messages-view')
+      ->name('show');
 
-  Route::get('/{submission}', [
-    PageContactSubmissionController::class,
-    'show'
-  ])
-    ->name('show')
-    ->middleware('permission:pages-messages-view');
+    Route::put('/{submission}', [PageContactSubmissionController::class, 'update'])
+      ->middleware('permission:pages-messages-update')
+      ->name('update');
 
-  Route::put('/{submission}', [
-    PageContactSubmissionController::class,
-    'update'
-  ])
-    ->name('update')
-    ->middleware('permission:pages-messages-update');
-
-  Route::delete('/{submission}', [
-    PageContactSubmissionController::class,
-    'destroy'
-  ])
-    ->name('destroy')
-    ->middleware('permission:pages-messages-delete');
-});
+    Route::delete('/{submission}', [PageContactSubmissionController::class, 'destroy'])
+      ->middleware('permission:pages-messages-delete')
+      ->name('destroy');
+  });

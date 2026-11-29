@@ -31,6 +31,7 @@ class PageContactSubmission extends Model
             'read_at' => 'datetime',
             'answered_at' => 'datetime',
             'closed_at' => 'datetime',
+            'archived_at' => 'datetime',
         ];
     }
 
@@ -95,5 +96,35 @@ class PageContactSubmission extends Model
             'closed_at' => now(),
             'handled_by' => $adminId,
         ]);
+    }
+
+    /**
+     * پیام‌های بایگانی‌نشده
+     */
+    public function scopeNotArchived($query)
+    {
+        return $query->whereNull('archived_at');
+    }
+
+    /**
+     * پیام‌های بایگانی‌شده
+     */
+    public function scopeArchived($query)
+    {
+        return $query->whereNotNull('archived_at');
+    }
+
+    /**
+     * پیام‌های نیازمند پیگیری
+     */
+    public function scopeNeedsAttention($query)
+    {
+        return $query
+            ->whereIn('status', [
+                PageContactSubmissionStatus::NEW,
+                PageContactSubmissionStatus::READ,
+            ])
+            ->whereNull('archived_at')
+            ->where('created_at', '<=', now()->subHours(24));
     }
 }

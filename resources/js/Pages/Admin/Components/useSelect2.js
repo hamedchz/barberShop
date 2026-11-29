@@ -14,7 +14,8 @@ export function useSelect2({
     asyncDelay = 400,
     isDisabled = false,
     closeMenuOnSelect = true,
-    searchParam = "search", // ← جدید (پیش‌فرض "search" = رفتار قبلی حفظ می‌شه)
+    searchParam = "search",
+    useInitialOptionsAsFallback = false,
 }) {
     const [isOpen, setIsOpen] = useState(false);
     const [search, setSearch] = useState("");
@@ -55,7 +56,9 @@ export function useSelect2({
             ? asyncOptions.length > 0
                 ? asyncOptions
                 : initialOptions
-            : options;
+            : useInitialOptionsAsFallback && options.length === 0
+              ? initialOptions
+              : options;
 
         if (isAsync || !isSearchable || !search.trim()) {
             return source;
@@ -68,7 +71,15 @@ export function useSelect2({
                 option.label?.toLowerCase().includes(term) ||
                 String(option.value).toLowerCase().includes(term),
         );
-    }, [isAsync, asyncOptions, initialOptions, options, isSearchable, search]);
+    }, [
+        isAsync,
+        asyncOptions,
+        initialOptions,
+        options,
+        isSearchable,
+        search,
+        useInitialOptionsAsFallback,
+    ]);
 
     // حفظ برچسب گزینه‌های انتخاب‌شده
     const displayOptions = useMemo(() => {

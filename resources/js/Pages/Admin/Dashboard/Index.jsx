@@ -142,16 +142,25 @@ export default function DashboardIndex({
         {
             key: "disputes",
             title: "اعتراضات باز",
-            value: attention.disputes,
+            value: attention?.disputes ?? 0,
             icon: AlertTriangle,
             color: "#991b1b",
             bg: "#fef2f2",
             href: "/admin/needs-attention?tab=disputes",
         },
         {
+            key: "messages",
+            title: "پیام‌های نیازمند پاسخ",
+            value: attention?.messages ?? 0,
+            icon: MessageSquare,
+            color: "#0f766e",
+            bg: "#f0fdfa",
+            href: "/admin/needs-attention?tab=messages",
+        },
+        {
             key: "reviews",
             title: "نظرات در انتظار",
-            value: attention.pending_reviews,
+            value: attention?.pending_reviews ?? 0,
             icon: Star,
             color: "#92400e",
             bg: "#fffbeb",
@@ -160,7 +169,7 @@ export default function DashboardIndex({
         {
             key: "settlements",
             title: "تسویه‌های در انتظار",
-            value: attention.pending_settlements,
+            value: attention?.pending_settlements ?? 0,
             icon: CreditCard,
             color: "#1e40af",
             bg: "#eff6ff",
@@ -169,7 +178,7 @@ export default function DashboardIndex({
         {
             key: "failed",
             title: "پرداخت‌های ناموفق امروز",
-            value: attention.failed_payments,
+            value: attention?.failed_payments ?? 0,
             icon: XCircle,
             color: "#6b7280",
             bg: "#f3f4f6",
@@ -177,7 +186,10 @@ export default function DashboardIndex({
         },
     ];
 
-    const totalAttention = attentionItems.reduce((sum, i) => sum + i.value, 0);
+    const totalAttention = attentionItems.reduce(
+        (sum, item) => sum + Number(item.value || 0),
+        0,
+    );
 
     return (
         <Layout>
